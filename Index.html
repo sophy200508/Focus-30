@@ -1,1 +1,101 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>FOCUS — Une chose à la fois</title>
+<style>
+:root{--bg:#111827;--panel:#1b2638;--panel2:#243247;--text:#f7f8fb;--muted:#aab6c6;--green:#8ce0b4;--line:#34445a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:620px;margin:auto;padding:28px 18px 42px}.brand{font-size:13px;font-weight:800;letter-spacing:3px;color:var(--green);margin-bottom:28px}
+h1{font-size:32px;line-height:1.12;margin:0 0 8px}p{color:var(--muted);line-height:1.5;margin:8px 0 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:16px}
+label{display:block;color:var(--muted);font-size:13px;margin:0 0 8px}
+textarea,input{width:100%;border:1px solid var(--line);background:#121d2d;color:var(--text);padding:14px;border-radius:12px;font:inherit;outline:none}
+textarea{min-height:92px;resize:vertical}input{min-height:48px}
+.timer{text-align:center;padding:24px 18px}.clock{font-size:64px;font-weight:800;letter-spacing:-3px;font-variant-numeric:tabular-nums;margin:8px 0 14px}
+.choices{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+button{border:0;border-radius:12px;background:var(--green);color:#11251b;font:inherit;font-weight:750;padding:13px 17px;cursor:pointer}
+button.secondary,.choices button{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.choices button.active{border-color:var(--green);color:var(--green);background:#234235}
+.actions{display:flex;gap:9px}.actions button{flex:1}
+.small{font-size:12px;color:var(--muted)}.save{width:100%;margin-top:10px}
+.status{min-height:24px;text-align:center;color:var(--green);font-size:13px;margin-top:12px}
+footer{text-align:center;color:#8391a4;font-size:12px;margin-top:24px}
+</style>
+</head>
+<body><main>
+<div class="brand">FOCUS</div>
+<h1>Une chose à la fois.</h1>
+<p>Choisis ton travail. Lance le minuteur. Reste dessus. Le reste attendra.</p>
 
+<section class="card">
+<label for="mission">MA MISSION MAINTENANT</label>
+<textarea id="mission" placeholder="Ex. : terminer la page d'inscription de mon application."></textarea>
+<button class="save" id="saveMission">Garder ma mission</button>
+</section>
+
+<section class="card timer">
+<div class="small">MON TEMPS DE CONCENTRATION</div>
+<div class="clock" id="clock">05:00</div>
+<div class="choices">
+<button data-min="5" class="active">5 min</button>
+<button data-min="10">10 min</button>
+<button data-min="15">15 min</button>
+<button data-min="25">25 min</button>
+</div>
+<div class="actions">
+<button id="start">Commencer</button>
+<button class="secondary" id="pause" disabled>Pause</button>
+<button class="secondary" id="reset">Repartir</button>
+</div>
+<div class="status" id="status">Pendant ce temps, une seule mission.</div>
+</section>
+
+<section class="card">
+<label for="ideas">À GARDER POUR PLUS TARD</label>
+<textarea id="ideas" placeholder="Une idée arrive ? Écris-la ici et reviens à ta mission."></textarea>
+<button class="secondary save" id="saveIdeas">Enregistrer mes idées</button>
+</section>
+
+<section class="card">
+<label for="next">MA PROCHAINE ACTION (APRÈS)</label>
+<input id="next" placeholder="Ex. : tester le formulaire sur mon téléphone.">
+<button class="secondary save" id="saveNext">Garder la prochaine action</button>
+</section>
+<footer>Pas de score. Pas de statistiques. Juste ton travail.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const STORE='focus_simple_v1';
+let saved={};
+try{saved=JSON.parse(localStorage.getItem(STORE)||'{}')}catch(e){}
+$('mission').value=saved.mission||'';
+$('ideas').value=saved.ideas||'';
+$('next').value=saved.next||'';
+let duration=300,left=300,tick=null,running=false;
+function persist(){localStorage.setItem(STORE,JSON.stringify({mission:$('mission').value,ideas:$('ideas').value,next:$('next').value}))}
+function display(){ $('clock').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0') }
+function stop(){clearInterval(tick);tick=null;running=false;$('start').disabled=false;$('pause').disabled=true}
+document.querySelectorAll('[data-min]').forEach(b=>b.addEventListener('click',()=>{
+ if(running)return;
+ duration=Number(b.dataset.min)*60;left=duration;display();
+ document.querySelectorAll('[data-min]').forEach(x=>x.classList.toggle('active',x===b));
+ $('status').textContent='Durée choisie. Une seule mission.';
+}));
+$('start').addEventListener('click',()=>{
+ if(!$('mission').value.trim()){$('status').textContent='Écris ta mission avant de commencer.';$('mission').focus();return}
+ if(running)return;
+ if(left<=0)left=duration;
+ running=true;$('start').disabled=true;$('pause').disabled=false;
+ $('status').textContent='Concentre-toi uniquement sur ta mission.';
+ tick=setInterval(()=>{left--;display();if(left<=0){stop();$('status').textContent='Temps terminé. Note ta prochaine action ou prends une pause.';if(navigator.vibrate)navigator.vibrate([150,80,150])}},1000);
+});
+$('pause').addEventListener('click',()=>{stop();$('status').textContent='Pause. Reprends quand tu es prête.'});
+$('reset').addEventListener('click',()=>{stop();left=duration;display();$('status').textContent='Minuteur réinitialisé.'});
+$('saveMission').addEventListener('click',()=>{persist();$('status').textContent='Mission enregistrée. Tu peux commencer.'});
+$('saveIdeas').addEventListener('click',()=>{persist();$('status').textContent='Idées mises de côté. Reviens à ta mission.'});
+$('saveNext').addEventListener('click',()=>{persist();$('status').textContent='Prochaine action enregistrée.'});
+display();
+</script></body></html>
